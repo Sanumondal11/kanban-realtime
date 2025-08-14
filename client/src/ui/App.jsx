@@ -241,29 +241,39 @@ function AuthPage({ onLogin, onRegister }) {
   }, [GOOGLE_CLIENT_ID])
 
   return (
-    <div style={{ maxWidth: 420, margin: '80px auto' }}>
-      <h2 style={{ marginTop: 0 }}>{mode === 'login' ? 'Login' : 'Register'}</h2>
-      <form onSubmit={submit} style={{ display: 'grid', gap: 10 }}>
-        {mode === 'register' && <input placeholder="Username" value={username} onChange={e=>setUsername(e.target.value)} />}
-        <input placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} />
-        <input type="password" placeholder="Password" value={password} onChange={e=>setPassword(e.target.value)} />
-        <button className="btn" type="submit">{mode === 'login' ? 'Login' : 'Create account'}</button>
-      </form>
-      <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-        <div className="muted" style={{ textAlign: 'center' }}>or</div>
-        <div ref={googleDivRef} style={{ display: 'flex', justifyContent: 'center' }} />
-        {!GOOGLE_CLIENT_ID && (
-          <div className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
-            Set VITE_GOOGLE_CLIENT_ID to enable Google Sign-In
-          </div>
-        )}
+    <div className="auth-container">
+      <div className="auth-logo">
+        {/* Simple clock glyph as a logo to echo your reference image */}
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="9" stroke="var(--accent)" strokeWidth="2" fill="#fff" />
+          <path d="M12 7v5l3 2" stroke="var(--text)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </div>
-      <p style={{ marginTop: 8 }}>
-        {mode === 'login' ? "Don't have an account?" : "Have an account?"}{" "}
-        <a onClick={()=>setMode(mode==='login'?'register':'login')} style={{ cursor: 'pointer' }}>
-          {mode === 'login' ? 'Register' : 'Login'}
-        </a>
-      </p>
+      <div className="auth-card">
+        <h2>{mode === 'login' ? 'Login' : 'Register'}</h2>
+        <form onSubmit={submit} className="auth-actions">
+          {mode === 'register' && <input placeholder="Username" value={username} onChange={e=>setUsername(e.target.value)} />}
+          <input placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} />
+          <input type="password" placeholder="Password" value={password} onChange={e=>setPassword(e.target.value)} />
+          <button className="btn" type="submit">{mode === 'login' ? 'Login' : 'Create account'}</button>
+        </form>
+        <div className="auth-divider" />
+        <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
+          <div className="muted" style={{ textAlign: 'center' }}>or</div>
+          <div ref={googleDivRef} style={{ display: 'flex', justifyContent: 'center' }} />
+          {!GOOGLE_CLIENT_ID && (
+            <div className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
+              Set VITE_GOOGLE_CLIENT_ID to enable Google Sign-In
+            </div>
+          )}
+        </div>
+        <p style={{ marginTop: 8, textAlign: 'center' }}>
+          {mode === 'login' ? "Don't have an account?" : "Have an account?"}{" "}
+          <a onClick={()=>setMode(mode==='login'?'register':'login')} style={{ cursor: 'pointer' }}>
+            {mode === 'login' ? 'Register' : 'Login'}
+          </a>
+        </p>
+      </div>
     </div>
   )
 }
