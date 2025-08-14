@@ -22,6 +22,7 @@ services:
       - JWT_SECRET=dev_secret_change_me
       - CORS_ORIGIN=http://localhost:5173
       - PORT=4000
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
     depends_on:
       db:
         condition: service_healthy
@@ -36,6 +37,7 @@ services:
     build: ./client
     environment:
       - VITE_API_URL=http://localhost:4000
+      - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
     depends_on:
       - server
     ports:

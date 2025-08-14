@@ -16,6 +16,9 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 async function migrate() {
   const sql = await (await import('fs/promises')).readFile(new URL('./migrations.sql', import.meta.url));
   await pool.query(sql.toString());
+  // Ensure columns for social login exist
+  await pool.query("ALTER TABLE IF NOT EXISTS users ADD COLUMN IF NOT EXISTS avatar_url TEXT;");
+  await pool.query("ALTER TABLE IF NOT EXISTS users ADD COLUMN IF NOT EXISTS google_sub TEXT UNIQUE;");
 }
 migrate().catch(err => { console.error('Migration error:', err); process.exit(1); });
 
@@ -70,8 +73,59 @@ app.post('/auth/login', async (req, res) => {
   const ok = await bcrypt.compare(password, user.password_hash);
   if (!ok) return res.status(400).json({ error: 'Invalid credentials' });
   const token = signToken(user);
-  res.json({ user: { id: user.id, username: user.username, email: user.email }, token });
+  res.json({ user: { id: user.id, username: user.username, email: user.email, avatar_url: user.avatar_url || null }, token });
 });
+
+// Google Sign-In
+app.post('/auth/google', async (req, res) => {
+  try {
+    const { id_token } = req.body || {};
+    if (!id_token) return res.status(400).json({ error: 'Missing id_token' });
+    const clientId = process.env.GOOGLE_CLIENT_ID || '';
+    if (!clientId) return res.status(500).json({ error: 'Server missing GOOGLE_CLIENT_ID' });
+
+    // Verify with Google tokeninfo endpoint
+    const resp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(id_token)}`);
+    if (!resp.ok) {
+      return res.status(401).json({ error: 'Invalid Google token' });
+    }
+    const info = await resp.json();
+    // Validate audience
+    if (info.aud !== clientId) return res.status(401).json({ error: 'Invalid audience' });
+    if (info.email_verified !== 'true') return res.status(401).json({ error: 'Email not verified' });
+
+    const email = info.email;
+    const username = info.name || email.split('@')[0];
+    const avatar = info.picture || null;
+    const sub = info.sub;
+
+    // Upsert user by email
+    const existing = await pool.query('SELECT * FROM users WHERE email=$1', [email]);
+    let user;
+    if (existing.rowCount) {
+      user = existing.rows[0];
+      await pool.query('UPDATE users SET username=COALESCE($1,username), avatar_url=$2, google_sub=$3 WHERE id=$4', [username, avatar, sub, user.id]);
+      user.username = username || user.username; user.avatar_url = avatar; user.google_sub = sub;
+    } else {
+      const pwd = await bcrypt.hash(cryptoRandomString(32), 10);
+      const inserted = await pool.query(
+        'INSERT INTO users(username, email, password_hash, avatar_url, google_sub) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+        [username, email, pwd, avatar, sub]
+      );
+      user = inserted.rows[0];
+    }
+    const token = signToken(user);
+    res.json({ user: { id: user.id, username: user.username, email: user.email, avatar_url: user.avatar_url || null }, token });
+  } catch (e) {
+    console.error('Google auth error', e);
+    res.status(500).json({ error: 'Auth failed' });
+  }
+});
+
+function cryptoRandomString(len) {
+  const { randomBytes } = require('node:crypto');
+  return randomBytes(len).toString('hex');
+}
 
 // Boards
 app.get('/boards', auth, async (req, res) => {

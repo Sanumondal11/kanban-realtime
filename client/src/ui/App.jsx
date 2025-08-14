@@ -87,14 +87,18 @@ export default function App() {
     <div onClick={() => { if (menuOpen) setMenuOpen(false) }}>
       <div className="topbar">
         <div
-          style={{ width: 36, height: 36, background:'#ddd', borderRadius: '50%', cursor: 'context-menu' }}
+          style={{ width: 36, height: 36, background:'#ddd', borderRadius: '50%', cursor: 'context-menu', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           onContextMenu={(e) => {
             e.preventDefault();
             setMenuPos({ x: e.clientX, y: e.clientY });
             setMenuOpen(true);
           }}
           title={auth.user ? `${auth.user.username}` : 'User'}
-        />
+        >
+          {auth.user?.avatar_url ? (
+            <img src={auth.user.avatar_url} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : null}
+        </div>
         <input
           className="search"
           placeholder="Search"
@@ -196,6 +200,46 @@ function AuthPage({ onLogin, onRegister }) {
     else await onRegister(username, email, password)
   }
 
+  // Google Sign-In
+  const googleDivRef = React.useRef(null)
+  const API = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+  const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+
+  React.useEffect(() => {
+    const init = () => {
+      if (!window.google || !GOOGLE_CLIENT_ID || !googleDivRef.current) return
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+          try {
+            const res = await fetch(`${API}/auth/google`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id_token: response.credential })
+            })
+            if (!res.ok) throw new Error('Google auth failed')
+            const data = await res.json()
+            localStorage.setItem('token', data.token)
+            localStorage.setItem('user', JSON.stringify(data.user))
+            // force page reload to mount the app state
+            window.location.reload()
+          } catch (e) {
+            console.error(e)
+            alert('Google sign-in failed')
+          }
+        },
+        ux_mode: 'popup',
+      })
+      window.google.accounts.id.renderButton(googleDivRef.current, { theme: 'outline', size: 'large', shape: 'rectangular', width: 320, text: 'signin_with' })
+    }
+    // If script already loaded
+    if (window.google) init()
+    else {
+      const check = setInterval(() => { if (window.google) { clearInterval(check); init() } }, 300)
+      return () => clearInterval(check)
+    }
+  }, [GOOGLE_CLIENT_ID])
+
   return (
     <div style={{ maxWidth: 420, margin: '80px auto' }}>
       <h2 style={{ marginTop: 0 }}>{mode === 'login' ? 'Login' : 'Register'}</h2>
@@ -205,6 +249,15 @@ function AuthPage({ onLogin, onRegister }) {
         <input type="password" placeholder="Password" value={password} onChange={e=>setPassword(e.target.value)} />
         <button className="btn" type="submit">{mode === 'login' ? 'Login' : 'Create account'}</button>
       </form>
+      <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+        <div className="muted" style={{ textAlign: 'center' }}>or</div>
+        <div ref={googleDivRef} style={{ display: 'flex', justifyContent: 'center' }} />
+        {!GOOGLE_CLIENT_ID && (
+          <div className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
+            Set VITE_GOOGLE_CLIENT_ID to enable Google Sign-In
+          </div>
+        )}
+      </div>
       <p style={{ marginTop: 8 }}>
         {mode === 'login' ? "Don't have an account?" : "Have an account?"}{" "}
         <a onClick={()=>setMode(mode==='login'?'register':'login')} style={{ cursor: 'pointer' }}>
