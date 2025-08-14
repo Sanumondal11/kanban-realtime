@@ -7,6 +7,7 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import pkg from 'pg';
 const { Pool } = pkg;
+import { randomBytes } from 'node:crypto';
 
 const app = express();
 const httpServer = createServer(app);
@@ -17,8 +18,8 @@ async function migrate() {
   const sql = await (await import('fs/promises')).readFile(new URL('./migrations.sql', import.meta.url));
   await pool.query(sql.toString());
   // Ensure columns for social login exist
-  await pool.query("ALTER TABLE IF NOT EXISTS users ADD COLUMN IF NOT EXISTS avatar_url TEXT;");
-  await pool.query("ALTER TABLE IF NOT EXISTS users ADD COLUMN IF NOT EXISTS google_sub TEXT UNIQUE;");
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT');
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT UNIQUE');
 }
 migrate().catch(err => { console.error('Migration error:', err); process.exit(1); });
 
@@ -123,7 +124,6 @@ app.post('/auth/google', async (req, res) => {
 });
 
 function cryptoRandomString(len) {
-  const { randomBytes } = require('node:crypto');
   return randomBytes(len).toString('hex');
 }
 
