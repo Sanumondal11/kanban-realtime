@@ -37,6 +37,9 @@ export default function App() {
   const [activeBoardId, setActiveBoardId] = useState(null)
   const [search, setSearch] = useState('')
   const [searchActive, setSearchActive] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuPos, setMenuPos] = useState({ x: 0, y: 0 })
+  const [infoOpen, setInfoOpen] = useState(false)
 
   const socket = useMemo(() => io(API, { transports: ['websocket'] }), [])
 
@@ -62,14 +65,36 @@ export default function App() {
     setSearchActive(true)
   }
 
+  const deleteBoard = async (board) => {
+    if (!board || !board.id) return
+    const ok = window.confirm(`Delete project "${board.title}"? This cannot be undone.`)
+    if (!ok) return
+    try {
+      await axios.delete(`${API}/boards/${board.id}`, { headers: auth.headers })
+      setBoards(prev => prev.filter(b => b.id !== board.id))
+      if (activeBoardId === board.id) setActiveBoardId(null)
+    } catch (e) {
+      console.error('Failed to delete board', e)
+      // optionally, show a UI error in future
+    }
+  }
+
   if (!auth.token) {
     return <AuthPage onLogin={auth.login} onRegister={auth.register} />
   }
 
   return (
-    <div>
+    <div onClick={() => { if (menuOpen) setMenuOpen(false) }}>
       <div className="topbar">
-        <div style={{ width: 36, height: 36, background:'#ddd', borderRadius: '50%' }} />
+        <div
+          style={{ width: 36, height: 36, background:'#ddd', borderRadius: '50%', cursor: 'context-menu' }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenuPos({ x: e.clientX, y: e.clientY });
+            setMenuOpen(true);
+          }}
+          title={auth.user ? `${auth.user.username}` : 'User'}
+        />
         <input
           className="search"
           placeholder="Search"
@@ -79,6 +104,44 @@ export default function App() {
         />
         <button className="btn" onClick={triggerSearch}>Search</button>
       </div>
+
+      {menuOpen && (
+        <div
+          style={{ position: 'fixed', top: menuPos.y, left: menuPos.x, background: '#fff', border: '1px solid #ddd', borderRadius: 6, boxShadow: '0 4px 10px rgba(0,0,0,0.08)', zIndex: 1000, overflow: 'hidden' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div
+            onClick={() => { setInfoOpen(true); setMenuOpen(false) }}
+            style={{ padding: '8px 12px', cursor: 'pointer' }}
+          >
+            Info
+          </div>
+          <div style={{ height: 1, background: '#eee' }} />
+          <div
+            onClick={() => { setMenuOpen(false); setActiveBoardId(null); auth.logout() }}
+            style={{ padding: '8px 12px', cursor: 'pointer', color: '#b00' }}
+          >
+            Logout
+          </div>
+        </div>
+      )}
+
+      {infoOpen && auth.user && (
+        <div
+          onClick={() => setInfoOpen(false)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', padding: 16, borderRadius: 8, minWidth: 280 }}>
+            <h3 style={{ marginTop: 0 }}>Account Info</h3>
+            <div className="muted" style={{ marginBottom: 8 }}>Signed in as</div>
+            <div><strong>Username:</strong> {auth.user.username}</div>
+            <div><strong>Email:</strong> {auth.user.email}</div>
+            <div style={{ marginTop: 16, textAlign: 'right' }}>
+              <button className="btn" onClick={() => setInfoOpen(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="layout">
         <aside className="sidebar">
@@ -91,8 +154,16 @@ export default function App() {
           </div>
           <div className="board-list">
             {(searchActive ? filteredBoards : boards).map(b => (
-              <div key={b.id} className={"board-item " + (activeBoardId===b.id?'active':'')} onClick={()=>setActiveBoardId(b.id)}>
-                {b.title}
+              <div key={b.id} className={"board-item " + (activeBoardId===b.id?'active':'')} onClick={()=>setActiveBoardId(b.id)} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8 }}>
+                <span>{b.title}</span>
+                <button
+                  className="btn"
+                  title="Delete project"
+                  onClick={(e)=>{ e.stopPropagation(); deleteBoard(b); }}
+                  style={{ padding: '2px 6px' }}
+                >
+                  ×
+                </button>
               </div>
             ))}
             {searchActive && filteredBoards.length === 0 && (
